@@ -1,0 +1,44 @@
+#pragma once
+
+#include <QMainWindow>
+#include "FreightEngine.h"
+#include <QComboBox>
+#include <QSpinBox>
+#include <QDoubleSpinBox>
+#include <QLabel>
+
+QT_BEGIN_NAMESPACE
+namespace Ui {
+    class MainWindow;
+}
+QT_END_NAMESPACE
+
+class MainWindow : public QMainWindow
+{
+    Q_OBJECT
+
+public:
+    explicit MainWindow(QWidget *parent = nullptr);
+    ~MainWindow();
+
+//private slots (normal member functions can also be put under 'private:' as well)
+private slots:
+    void updateQuote();
+
+private:
+    Ui::MainWindow *ui;
+
+    // Tariff State
+    CustomerTariff currentTariff;
+
+    // Inputs
+    QComboBox *areaCombo;
+    QSpinBox *weightSpin;
+    QDoubleSpinBox *fuelSpin;
+
+    // Outputs
+    QLabel *billedWeightLabel;
+    QLabel *baseFreightLabel;
+    QLabel *fuelLabel;
+    QLabel *totalLabel;
+};
