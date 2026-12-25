@@ -43,6 +43,16 @@ private slots:
         QCOMPARE(res.fuelSurcharge, 72.10);
         QCOMPARE(res.grandTotal, 329.60);
     }
+
+    void testAlternateCustomer() {
+        CustomerTariff exp = FreightEngine::sampleExpeditorsTariff();
+        // Area 26-50 (index 1): 5,136 lbs @ $4.83 = $248.07, Fuel (24%) = $59.54, Total = $307.61
+        QuoteResult res = FreightEngine::calculateQuote(exp, exp.zones[1], 5136, 0.24);
+
+        QCOMPARE(res.baseFreightCharge, 248.07);
+        QCOMPARE(res.fuelSurcharge, 59.54);
+        QCOMPARE(res.grandTotal, 307.61);
+    }
 };
 
 // Generates a standalone main() that runs all private slots above

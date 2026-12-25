@@ -1,12 +1,16 @@
 #include "FreightEngine.h"
 #include <algorithm>
+#include <cmath>
+
+double FreightEngine::roundCents(double value) {
+    return std::round(value * 100.0) / 100.0;
+}
 
 CustomerTariff FreightEngine::sampleMtaTariff() {
     CustomerTariff mta;
     mta.customerName = "MTA Standard";
     mta.defaultFuelRate = 0.28;
     mta.weightBreaks = {100, 1000, 2000, 3000, 5000};
-
     // some real, hardcoded data from spreadsheet for testing
     mta.zones = {
         {"A", 25.00, {5.87, 5.53, 5.35, 4.70, 4.18}, 285.00},
@@ -16,6 +20,21 @@ CustomerTariff FreightEngine::sampleMtaTariff() {
     };
 
     return mta;
+}
+
+CustomerTariff FreightEngine::sampleExpeditorsTariff() {
+    CustomerTariff exp;
+    exp.customerName = "Expeditors";
+    exp.defaultFuelRate = 0.24;
+    exp.weightBreaks = {200, 500, 1000, 2000, 5000};
+    exp.zones = {
+        {"0-25", 18.00, {6.60, 5.35, 5.22, 5.05, 4.10}, 270.00},
+        {"26-50", 22.50, {7.90, 7.05, 6.83, 6.35, 4.83}, 325.00},
+        {"51-75", 47.25, {11.00, 10.25, 9.83, 8.82, 7.94}, 390.00},
+        {"76-100", 56.70, {18.00, 10.60, 10.20, 9.75, 9.15}, 410.00},
+    };
+
+    return exp;
 }
 
 QuoteResult FreightEngine::calculateQuote(
@@ -48,7 +67,7 @@ QuoteResult FreightEngine::calculateQuote(
     /*** STEP 2: deficit weight check & clamping ***/
     result.billedWeightLbs = weightLbs;
     result.appliedCwtRate = zone.cwtRates[bracketIndex];
-    double rawFreight = weightLbs * (result.appliedCwtRate / 100);
+    double rawFreightCharge = weightLbs * (result.appliedCwtRate / 100);
 
     // check if bumping to next weight bracket is cheaper
     int nextIndex = bracketIndex + 1;
@@ -56,19 +75,28 @@ QuoteResult FreightEngine::calculateQuote(
         int nextMinWeight = tariff.weightBreaks[nextIndex];
         double nextBracketCharge = nextMinWeight * (zone.cwtRates[nextIndex] / 100.0);
 
-        if (nextBracketCharge < rawFreight) {
-            rawFreight = nextBracketCharge;
+        if (nextBracketCharge < rawFreightCharge) {
+            rawFreightCharge = nextBracketCharge;
             result.billedWeightLbs = nextMinWeight;
             result.appliedCwtRate = zone.cwtRates[nextIndex];
         }
     }
 
-    result.baseFreightCharge = std::clamp(rawFreight, zone.minCharge, zone.capCharge);
-
-    /*** STEP 3: apply fuel surcharge to base freight only, then add accessorials ***/
-    result.fuelSurcharge = result.baseFreightCharge * fuelRate;
-    result.accessorialTotal = accessorialTotal;
-    result.grandTotal = result.baseFreightCharge + result.fuelSurcharge + result.accessorialTotal;
+    /*** STEP 3: ***
+     * calculate charges (rounded to nearest penny)
+     * [apply fuel surcharge to base freight only, then add accessorials] */
+    if (rawFreightCharge <= zone.minCharge) {
+        result.baseFreightCharge = roundCents(zone.minCharge);
+        result.hitMinCharge = true;
+    } else if (zone.capCharge > 0.0 && rawFreightCharge >= zone.capCharge) { //in case there's no cap set (<= 0.0)
+        result.baseFreightCharge = roundCents(zone.capCharge);
+        result.hitCapCharge = true;
+    } else {
+        result.baseFreightCharge = roundCents(rawFreightCharge);
+    }
+    result.fuelSurcharge = roundCents(result.baseFreightCharge * fuelRate);
+    result.accessorialTotal = roundCents(accessorialTotal);
+    result.grandTotal = roundCents(result.baseFreightCharge + result.fuelSurcharge + result.accessorialTotal);
 
     return result;
 }

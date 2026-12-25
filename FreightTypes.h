@@ -27,4 +27,6 @@ struct QuoteResult {
     double accessorialTotal = 0.0;
     double grandTotal = 0.0;
     int billedWeightLbs = 0;
+    bool hitMinCharge = false;
+    bool hitCapCharge = false;
 };

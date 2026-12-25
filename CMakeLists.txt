@@ -37,7 +37,7 @@ install(TARGETS FreightRates
 )
 
 #########################################################
-# Qt Test: Build in unit testing framework              #
+# Qt Test: Built in unit testing framework              #
 # note: keep the existing 'qt_add_executable' above.    #
 #       CMake lets one project build BOTH main GUI app  #
 #       and test runner executables side by side.       #

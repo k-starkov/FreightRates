@@ -24,14 +24,17 @@ public:
 //private slots (normal member functions can also be put under 'private:' as well)
 private slots:
     void updateQuote();
+    void onCustomerChanged(int index);
 
 private:
     Ui::MainWindow *ui;
 
     // Tariff State
-    CustomerTariff currentTariff;
+    QVector<CustomerTariff> tariffs;
+    int currentTariffIndex = 0;
 
     // Inputs
+    QComboBox *customerCombo;
     QComboBox *areaCombo;
     QSpinBox *weightSpin;
     QDoubleSpinBox *fuelSpin;
