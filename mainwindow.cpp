@@ -36,23 +36,37 @@ MainWindow::MainWindow(QWidget *parent)
     fuelSpin->setRange(0.0, 100.0);
     fuelSpin->setDecimals(0);
     fuelSpin->setSuffix(" %");
+    
+    waitMinutesSpin = new QSpinBox(this);
+    waitMinutesSpin->setRange(0, 600);
+    waitMinutesSpin->setSuffix(" mins");
+
+    accessorialGroup = new QGroupBox("Accessorials", this);
+    accessorialLayout = new QVBoxLayout(accessorialGroup);
 
     // Create ouput QLabel's and add every row to layout:
     billedWeightLabel = new QLabel("$0.00", this);
     baseFreightLabel = new QLabel("$0.00", this);
     fuelLabel = new QLabel("$0.00", this);
     totalLabel = new QLabel("$0.00", this);
+    accessorialLabel = new QLabel("$0.00", this);
+    waitTimeLabel = new QLabel("$0.00", this);
 
     // add input rows to QFormLayout
     layout->addRow("Customer:", customerCombo);
     layout->addRow("Area:", areaCombo);
     layout->addRow("Shipment Weight:", weightSpin);
     layout->addRow("Fuel Surcharge:", fuelSpin);
+    layout->addRow("Wait Time on Site:", waitMinutesSpin);
+    layout->addRow(accessorialGroup);
+
     
     // add output rows to QFormLayout
     layout->addRow("Billed Weight:", billedWeightLabel);
     layout->addRow("Base Freight:", baseFreightLabel);
     layout->addRow("Fuel Surcharge:", fuelLabel);
+    layout->addRow("Accessorial Charges:", accessorialLabel);
+    layout->addRow("Wait Time:",waitTimeLabel);
     layout->addRow("Total Charges:", totalLabel);
 
     // Connect the signals & trigger the first calculation:
@@ -60,6 +74,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(areaCombo, &QComboBox::currentIndexChanged, this, &MainWindow::updateQuote);
     connect(weightSpin, &QSpinBox::valueChanged, this, &MainWindow::updateQuote);
     connect(fuelSpin, &QDoubleSpinBox::valueChanged, this, &MainWindow::updateQuote);
+    connect(waitMinutesSpin, &QSpinBox::valueChanged, this, &MainWindow::updateQuote);
 
     // Populates Area dropdown, sets default Fuel %, and runs initial updateQuote()
     onCustomerChanged(0);
@@ -85,34 +100,54 @@ void MainWindow::updateQuote() {
         return;
     }
 
+    // sum all checked accessorial boxes for the active customer
+    double accessorialSum = 0.0;
+    for (int i = 0; i < accessorialChecks.size() && i < activeTariff.availableAccessorials.size(); ++i) {
+        if (accessorialChecks[i]->isChecked()) {
+            accessorialSum += FreightEngine::calculateAccessorialCharge(
+                activeTariff.availableAccessorials[i],
+                weightSpin->value()
+            );
+        }
+    }
+
+    // calculate wait time charge from minutes on site
+    double waitCharge = FreightEngine::calculateWaitTimeCharge(
+        activeTariff.waitTimeRule,
+        waitMinutesSpin->value()
+    );
+
     // call engine
     QuoteResult res = FreightEngine::calculateQuote(
         activeTariff,
         activeTariff.zones[areaIndex],
         weightSpin->value(),
-        fuelSpin->value() / 100.0
+        fuelSpin->value() / 100.0,
+        accessorialSum,
+        waitCharge
     );
 
+    // update labels
     // check if billed weight = actual weight
     QString billedText = QString("%1 lbs").arg(res.billedWeightLbs);
     if (res.billedWeightLbs > weightSpin->value()) {
         billedText += " (Deficit Weight)";
     }
 
-    QString freightChargeText = QString("%1").arg(res.baseFreightCharge, 0, 'f', 2);
+    QString freightChargeText = QString("$%1").arg(res.baseFreightCharge, 0, 'f', 2);
     if (res.hitMinCharge) {
         freightChargeText += " (Mini)";
     } else if (res.hitCapCharge) {
         freightChargeText += " (Cap)";
     }
 
-    // update 4 labels
     // NOTE: 0 = no extra padding, 'f' = fixed point = precision 2
     billedWeightLabel->setText(billedText);
     baseFreightLabel->setText(freightChargeText);
     fuelLabel->setText(QString("$%1").arg(res.fuelSurcharge, 0, 'f', 2));
+    accessorialLabel->setText(QString("$%1").arg(res.accessorialTotal, 0, 'f', 2));
+    waitTimeLabel->setText(QString("$%1").arg(res.waitTimeTotal, 0, 'f', 2));
     totalLabel->setText(QString("$%1").arg(res.grandTotal, 0, 'f', 2));
-
 }
 
 void MainWindow::onCustomerChanged(int index) {
@@ -141,6 +176,20 @@ void MainWindow::onCustomerChanged(int index) {
     {
         QSignalBlocker blockFuel(fuelSpin);
         fuelSpin->setValue(selected.defaultFuelRate * 100);
+    }
+
+    // Clear old checkboxes safely before creating the new customer's list
+    for (QCheckBox *checkBox : accessorialChecks) {
+        accessorialLayout->removeWidget(checkBox);
+        delete checkBox;
+    }
+    accessorialChecks.clear();
+
+    for (const auto &rule : selected.availableAccessorials) {
+        QCheckBox *checkBox = new QCheckBox(rule.name, accessorialGroup);
+        accessorialLayout->addWidget(checkBox);
+        accessorialChecks.append(checkBox);
+        connect(checkBox, &QCheckBox::toggled, this, &MainWindow::updateQuote);
     }
 
     updateQuote();

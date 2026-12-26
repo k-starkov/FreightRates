@@ -6,6 +6,28 @@ double FreightEngine::roundCents(double value) {
     return std::round(value * 100.0) / 100.0;
 }
 
+int FreightEngine::roundMinutesToNearest15(int minutes) {
+    //ex: 27 / 15.0 = 1.8 -> 2 * 15 = 30 minutes
+    return static_cast<int>(std::round(minutes / 15.0)) * 15;
+}
+
+double FreightEngine::calculateAccessorialCharge(const AccessorialRule &rule, int weightLbs) {
+    if (rule.perLbRate > 0.0) {
+        return roundCents(std::max(rule.flatOrMinFee, weightLbs * rule.perLbRate));
+    }
+    return roundCents(rule.flatOrMinFee);
+}
+
+double FreightEngine::calculateWaitTimeCharge(const WaitTimeRule &rule, int totalMinutesOnSite) {
+    totalMinutesOnSite = roundMinutesToNearest15(totalMinutesOnSite);
+    int billableMinutes = totalMinutesOnSite - rule.freeGraceMinutes;
+
+    if (billableMinutes > 0) {
+        return roundCents((billableMinutes / 60.0) * rule.hourlyRate);
+    }
+    return 0.0;
+}
+
 CustomerTariff FreightEngine::sampleMtaTariff() {
     CustomerTariff mta;
     mta.customerName = "MTA Standard";
@@ -17,6 +39,16 @@ CustomerTariff FreightEngine::sampleMtaTariff() {
         {"B", 30.00, {6.70, 6.22, 5.94, 5.17, 4.54}, 310.00},
         {"C", 35.00, {7.38, 6.94, 6.63, 5.70, 5.00}, 332.00},
         {"D", 40.00, {7.64, 7.20, 6.75, 6.09, 5.15}, 354.00},
+    };
+
+    mta.availableAccessorials = {
+        {"Hazmat (Non-Placard)", 20.00, 0.0},
+        {"Hazmat (Placard)", 30.00, 0.0},
+        {"Trailer", 50.00, 0.0},
+        {"OverSize", 50.00, 0.0},
+        {"Lift Gate", 50.00, 0.0},
+        {"Residential", 20.00, 0.0},
+        {"Inside Delivery", 15.00, 0.03}
     };
 
     return mta;
@@ -42,7 +74,8 @@ QuoteResult FreightEngine::calculateQuote(
     const ZoneRate &zone,
     int weightLbs,
     double fuelRate,
-    double accessorialTotal) {
+    double accessorialTotal,
+    double waitTimeTotal) {
         
     QuoteResult result;
 
@@ -96,7 +129,13 @@ QuoteResult FreightEngine::calculateQuote(
     }
     result.fuelSurcharge = roundCents(result.baseFreightCharge * fuelRate);
     result.accessorialTotal = roundCents(accessorialTotal);
-    result.grandTotal = roundCents(result.baseFreightCharge + result.fuelSurcharge + result.accessorialTotal);
+    result.waitTimeTotal = roundCents(waitTimeTotal);
+    result.grandTotal = roundCents(
+        result.baseFreightCharge + 
+        result.fuelSurcharge + 
+        result.accessorialTotal + 
+        result.waitTimeTotal
+    );
 
     return result;
 }

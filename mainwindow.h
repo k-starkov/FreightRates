@@ -6,6 +6,9 @@
 #include <QSpinBox>
 #include <QDoubleSpinBox>
 #include <QLabel>
+#include <QCheckBox>
+#include <QGroupBox>
+#include <QVBoxLayout>
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -38,10 +41,17 @@ private:
     QComboBox *areaCombo;
     QSpinBox *weightSpin;
     QDoubleSpinBox *fuelSpin;
+    //Accessorial & Wait Time Inputs
+    QGroupBox *accessorialGroup;    //holds the dynamic list of checkboxes
+    QVBoxLayout *accessorialLayout;
+    QVector<QCheckBox*> accessorialChecks;
+    QSpinBox *waitMinutesSpin;
 
     // Outputs
     QLabel *billedWeightLabel;
     QLabel *baseFreightLabel;
     QLabel *fuelLabel;
     QLabel *totalLabel;
+    QLabel *accessorialLabel;
+    QLabel *waitTimeLabel;
 };

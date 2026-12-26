@@ -53,6 +53,23 @@ private slots:
         QCOMPARE(res.fuelSurcharge, 59.54);
         QCOMPARE(res.grandTotal, 307.61);
     }
+
+    void testInsideDeliveryPerLb() {
+    AccessorialRule inside = {"Inside Delivery", 15.00, 0.03};
+    // 200 lbs * $0.03 = $6.00 -> clamps up to $15.00 min
+    QCOMPARE(FreightEngine::calculateAccessorialCharge(inside, 200), 15.00);
+    // 1000 lbs * $0.03 = $30.00 -> exceeds $15.00 min
+    QCOMPARE(FreightEngine::calculateAccessorialCharge(inside, 1000), 30.00);
+    }
+
+    void testWaitTimeWithGraceAndRounding() {
+        WaitTimeRule mtaWait = {15, 40.00}; // 15 min free, $40/hr
+        // 27 mins rounds to 30 mins -> minus 15 free = 15 billable mins -> $10.00
+        QCOMPARE(FreightEngine::calculateWaitTimeCharge(mtaWait, 27), 10.00);
+        // 10 mins rounds to 15 mins -> minus 15 free = 0 billable mins -> $0.00
+        QCOMPARE(FreightEngine::calculateWaitTimeCharge(mtaWait, 10), 0.00);
+    }
+
 };
 
 // Generates a standalone main() that runs all private slots above
