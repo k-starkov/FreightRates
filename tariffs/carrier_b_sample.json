@@ -1,0 +1,21 @@
+{
+    "customerName": "Carrier B (Sample)",
+    "defaultFuelRate": 0.22,
+    "weightBreaks": [200, 500, 1000, 2000, 5000],
+    "zones": [
+        { "zoneName": "0-25 mi", "minCharge": 20.00, "cwtRates": [6.50, 5.40, 5.10, 4.90, 4.10], "capCharge": 270.00 },
+        { "zoneName": "26-50 mi", "minCharge": 25.00, "cwtRates": [7.80, 7.00, 6.75, 6.25, 4.80], "capCharge": 325.00 },
+        { "zoneName": "51-75 mi", "minCharge": 45.00, "cwtRates": [10.80, 10.00, 9.60, 8.75, 7.90], "capCharge": 390.00 },
+        { "zoneName": "76-100 mi", "minCharge": 55.00, "cwtRates": [17.50, 10.50, 10.00, 9.50, 9.00], "capCharge": 410.00 }
+    ],
+    "accessorials": [
+        { "name": "Trailer", "flatOrMinFee": 50.00, "perLbRate": 0.0 },
+        { "name": "Lift Gate", "flatOrMinFee": 50.00, "perLbRate": 0.0 },
+        { "name": "Residential", "flatOrMinFee": 45.00, "perLbRate": 0.0 },
+        { "name": "Inside Delivery", "flatOrMinFee": 30.00, "perLbRate": 0.035 }
+    ],
+    "waitTime": {
+        "freeGraceMinutes": 30,
+        "hourlyRate": 45.00
+    }
+}

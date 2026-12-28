@@ -18,6 +18,8 @@ qt_add_executable(FreightRates
     FreightTypes.h
     FreightEngine.h
     FreightEngine.cpp
+    TariffLoader.h
+    TariffLoader.cpp
 )
 
 target_link_libraries(FreightRates PRIVATE Qt${QT_VERSION_MAJOR}::Widgets)
@@ -47,6 +49,16 @@ qt_add_executable(FreightTests
     FreightEngine.cpp
     FreightEngine.h
     FreightTypes.h
+    TariffLoader.cpp
+    TariffLoader.h
 )
 
 target_link_libraries(FreightTests PRIVATE Qt6::Core Qt6::Test)
+############################ END TEST ############################
+
+# Allow CMake to automatically copy tariffs/ folder next to FreightRates.exe
+add_custom_command(TARGET FreightRates POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+    "${CMAKE_SOURCE_DIR}/tariffs"
+    "$<TARGET_FILE_DIR:FreightRates>/tariffs"
+)

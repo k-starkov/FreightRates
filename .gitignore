@@ -83,3 +83,7 @@ CMakeLists.txt.user*
 
 # VS Code local workspace paths
 .vscode/
+
+# Ignore real customer tariff data; keep sample templates tracked
+tariffs/*.json
+!tariffs/*_sample.json

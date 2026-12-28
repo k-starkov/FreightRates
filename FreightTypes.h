@@ -26,7 +26,7 @@ struct WaitTimeRule {
 
 // Holds specific customer sheet data
 struct CustomerTariff {
-    QString customerName;   // "MTA Standard", "Expeditors"
+    QString customerName;
     double defaultFuelRate = 0.0;
     QVector<int> weightBreaks;  // {100, 1000, 2000, 3000, 5000}
     QVector<ZoneRate> zones;
