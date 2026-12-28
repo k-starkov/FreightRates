@@ -28,20 +28,20 @@ double FreightEngine::calculateWaitTimeCharge(const WaitTimeRule &rule, int tota
     return 0.0;
 }
 
-CustomerTariff FreightEngine::sampleMtaTariff() {
-    CustomerTariff mta;
-    mta.customerName = "MTA Standard";
-    mta.defaultFuelRate = 0.28;
-    mta.weightBreaks = {100, 1000, 2000, 3000, 5000};
-    // some real, hardcoded data from spreadsheet for testing
-    mta.zones = {
-        {"A", 25.00, {5.87, 5.53, 5.35, 4.70, 4.18}, 285.00},
-        {"B", 30.00, {6.70, 6.22, 5.94, 5.17, 4.54}, 310.00},
-        {"C", 35.00, {7.38, 6.94, 6.63, 5.70, 5.00}, 332.00},
-        {"D", 40.00, {7.64, 7.20, 6.75, 6.09, 5.15}, 354.00},
+CustomerTariff FreightEngine::sampleStandardTariff() {
+    CustomerTariff carrierA;
+    carrierA.customerName = "Regional LTL Carrier (Default)";
+    carrierA.defaultFuelRate = 0.25;
+    carrierA.weightBreaks = {100, 1000, 2000, 3000, 5000};
+    // sanitized sample data for fallback/testing
+    carrierA.zones = {
+        {"A", 25.00, {6.00, 5.50, 5.00, 4.50, 4.00}, 250.00},
+        {"B", 30.00, {7.00, 6.20, 5.90, 5.20, 4.60}, 300.00},
+        {"C", 35.00, {7.50, 6.80, 6.40, 5.70, 5.00}, 330.00},
+        {"D", 40.00, {8.00, 7.20, 6.75, 6.00, 5.20}, 360.00},
     };
 
-    mta.availableAccessorials = {
+    carrierA.availableAccessorials = {
         {"Hazmat (Non-Placard)", 20.00, 0.0},
         {"Hazmat (Placard)", 30.00, 0.0},
         {"Trailer", 50.00, 0.0},
@@ -51,22 +51,22 @@ CustomerTariff FreightEngine::sampleMtaTariff() {
         {"Inside Delivery", 15.00, 0.03}
     };
 
-    return mta;
+    return carrierA;
 }
 
-CustomerTariff FreightEngine::sampleExpeditorsTariff() {
-    CustomerTariff exp;
-    exp.customerName = "Expeditors";
-    exp.defaultFuelRate = 0.24;
-    exp.weightBreaks = {200, 500, 1000, 2000, 5000};
-    exp.zones = {
-        {"0-25", 18.00, {6.60, 5.35, 5.22, 5.05, 4.10}, 270.00},
-        {"26-50", 22.50, {7.90, 7.05, 6.83, 6.35, 4.83}, 325.00},
-        {"51-75", 47.25, {11.00, 10.25, 9.83, 8.82, 7.94}, 390.00},
-        {"76-100", 56.70, {18.00, 10.60, 10.20, 9.75, 9.15}, 410.00},
+CustomerTariff FreightEngine::sampleMileageTariff() {
+    CustomerTariff carrierB;
+    carrierB.customerName = "Air Cartage Partner (Default)";
+    carrierB.defaultFuelRate = 0.22;
+    carrierB.weightBreaks = {200, 500, 1000, 2000, 5000};
+    carrierB.zones = {
+        {"0-25", 20.00, {6.50, 5.40, 5.10, 4.90, 4.10}, 270.00},
+        {"26-50", 25.00, {7.80, 7.00, 6.75, 6.25, 4.80}, 325.00},
+        {"51-75", 45.00, {10.80, 10.00, 9.60, 8.75, 7.90}, 390.00},
+        {"76-100", 55.00, {17.50, 10.50, 10.00, 9.50, 9.00}, 410.00},
     };
 
-    return exp;
+    return carrierB;
 }
 
 QuoteResult FreightEngine::calculateQuote(

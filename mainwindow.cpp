@@ -1,5 +1,7 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
+#include "TariffLoader.h"
+#include <QCoreApplication>
 #include <QFormLayout>
 
 MainWindow::MainWindow(QWidget *parent)
@@ -10,8 +12,15 @@ MainWindow::MainWindow(QWidget *parent)
 
     // Load tariffs & set window properties:
     setWindowTitle("Freight Rates & Surcharge Calculator");
-    tariffs.append(FreightEngine::sampleMtaTariff());
-    tariffs.append(FreightEngine::sampleExpeditorsTariff());
+
+    QString tariffFolder = QCoreApplication::applicationDirPath() + "/tariffs";
+    tariffs = TariffLoader::loadAllFromDirectory(tariffFolder);
+
+    // fallback in case tariffs/ folder wasn't found yet
+    if (tariffs.isEmpty()) {
+        tariffs.append(FreightEngine::sampleStandardTariff());
+        tariffs.append(FreightEngine::sampleMileageTariff());
+    }
 
     // Create the central container & 'QFormLayout'
     QWidget *central = new QWidget(this);

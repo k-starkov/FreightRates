@@ -8,8 +8,8 @@ private:
     static int roundMinutesToNearest15(int minutes);
 
 public:
-    static CustomerTariff sampleMtaTariff();
-    static CustomerTariff sampleExpeditorsTariff();
+    static CustomerTariff sampleStandardTariff();
+    static CustomerTariff sampleMileageTariff();
 
     static double calculateAccessorialCharge(const AccessorialRule &rule, int weightLbs);
     static double calculateWaitTimeCharge(const WaitTimeRule &rule, int totalMinutesOnSite);
