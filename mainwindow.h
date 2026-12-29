@@ -9,6 +9,7 @@
 #include <QCheckBox>
 #include <QGroupBox>
 #include <QVBoxLayout>
+#include <QPushButton>
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -28,6 +29,7 @@ public:
 private slots:
     void updateQuote();
     void onCustomerChanged(int index);
+    void copyQuoteToClipboard();
 
 private:
     Ui::MainWindow *ui;
@@ -46,6 +48,8 @@ private:
     QVBoxLayout *accessorialLayout;
     QVector<QCheckBox*> accessorialChecks;
     QSpinBox *waitMinutesSpin;
+
+    QPushButton *copyQuoteBtn;
 
     // Outputs
     QLabel *billedWeightLabel;

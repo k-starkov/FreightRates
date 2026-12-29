@@ -3,6 +3,9 @@
 #include "TariffLoader.h"
 #include <QCoreApplication>
 #include <QFormLayout>
+#include <QApplication>
+#include <QClipboard>
+#include <QTimer>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent),
@@ -33,13 +36,13 @@ MainWindow::MainWindow(QWidget *parent)
         customerCombo->addItem(tariff.customerName);
     }
 
-    // Create and configure inputs (areaCombo, weightSpin, fuelSpin)
+    // Create and configure inputs (areaCombo, weightSpin, fuelSpin, etc...)
     areaCombo = new QComboBox(this);
 
     weightSpin = new QSpinBox(this);
     weightSpin->setRange(1, 50000);
     weightSpin->setSuffix(" lbs");
-    weightSpin->setValue(5000);
+    weightSpin->setValue(1000);
 
     fuelSpin = new QDoubleSpinBox(this);
     fuelSpin->setRange(0.0, 100.0);
@@ -78,12 +81,17 @@ MainWindow::MainWindow(QWidget *parent)
     layout->addRow("Wait Time:",waitTimeLabel);
     layout->addRow("Total Charges:", totalLabel);
 
+    // copy quote push button
+    copyQuoteBtn = new QPushButton("Copy Quote Summary", this);
+    layout->addRow(copyQuoteBtn);
+
     // Connect the signals & trigger the first calculation:
     connect(customerCombo, &QComboBox::currentIndexChanged, this, &MainWindow::onCustomerChanged);
     connect(areaCombo, &QComboBox::currentIndexChanged, this, &MainWindow::updateQuote);
     connect(weightSpin, &QSpinBox::valueChanged, this, &MainWindow::updateQuote);
     connect(fuelSpin, &QDoubleSpinBox::valueChanged, this, &MainWindow::updateQuote);
     connect(waitMinutesSpin, &QSpinBox::valueChanged, this, &MainWindow::updateQuote);
+    connect( copyQuoteBtn, &QPushButton::clicked, this, &MainWindow::copyQuoteToClipboard);
 
     // Populates Area dropdown, sets default Fuel %, and runs initial updateQuote()
     onCustomerChanged(0);
@@ -202,4 +210,51 @@ void MainWindow::onCustomerChanged(int index) {
     }
 
     updateQuote();
+}
+
+void MainWindow::copyQuoteToClipboard() {
+    // get names of any checked accessorials
+    QStringList selectedAccessorials;
+    for (QCheckBox *checkBox : accessorialChecks) {
+        if (checkBox->isChecked()) {
+            selectedAccessorials.append(checkBox->text());
+        }
+    }
+    QString accessorialList = selectedAccessorials.isEmpty() ? "None" : selectedAccessorials.join(", ");
+
+    // format a clean receipt
+    QString summary = QString(
+        "=== FREIGHT RATE QUOTE ===\n"
+        "Customer: %1\n"
+        "Zone / Area: %2\n"
+        "Actual Weight: %3 lbs\n"
+        "Billed Weight: %4\n"
+        "Fuel Surcharge (%5%): %6\n"
+        "Accessorials (%7): %8\n"
+        "Wait Time (%9 mins): %10\n"
+        "--------------------------\n"
+        "Base Freight: %11\n"
+        "TOTAL QUOTE: %12"
+    )
+    .arg(customerCombo->currentText())  // %1
+    .arg(areaCombo->currentText())      // %2
+    .arg(weightSpin->value())           // %3
+    .arg(billedWeightLabel->text())     // %4
+    .arg(fuelSpin->value())             // %5
+    .arg(fuelLabel->text())             // %6
+    .arg(accessorialList)               // %7
+    .arg(accessorialLabel->text())      // %8
+    .arg(waitMinutesSpin->value())      // %9
+    .arg(waitTimeLabel->text())         // %10
+    .arg(baseFreightLabel->text())      // %11
+    .arg(totalLabel->text());           // %12
+
+    // copy to Windows clipboard
+    QApplication::clipboard()->setText(summary);
+
+    // brief visual confirmation on the button
+    copyQuoteBtn->setText("Copied to Clipboard!");
+    QTimer::singleShot(1500, this, [this]() {
+        copyQuoteBtn->setText("Copy Quote Summary");
+    });
 }
