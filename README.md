@@ -36,3 +36,7 @@ Run the unit test suite:
 ```bash
 ./build/FreightTests
 ```
+
+## License
+This project's source code is licensed under the MIT License.
+*Built with [Qt 6](https://qt.io), dynamically linked under the LGPLv3.*
