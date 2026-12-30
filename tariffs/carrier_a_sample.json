@@ -1,0 +1,23 @@
+{
+    "customerName": "Carrier A (Sample)",
+    "defaultFuelRate": 0.25,
+    "weightBreaks": [100, 1000, 2000, 3000, 5000],
+    "zones": [
+        { "zoneName": "Zone A", "minCharge": 25.00, "cwtRates": [6.00, 5.50, 5.00, 4.50, 4.00], "capCharge": 250.00 },
+        { "zoneName": "Zone B", "minCharge": 30.00, "cwtRates": [7.00, 6.20, 5.90, 5.20, 4.60], "capCharge": 300.00 },
+        { "zoneName": "Zone C", "minCharge": 35.00, "cwtRates": [7.50, 6.80, 6.40, 5.70, 5.00], "capCharge": 330.00 },
+        { "zoneName": "Zone D", "minCharge": 40.00, "cwtRates": [8.00, 7.20, 6.75, 6.00, 5.20], "capCharge": 360.00 }
+    ],
+    "accessorials": [
+        { "name": "Trailer", "flatOrMinFee": 50.00, "perLbRate": 0.0 },
+        { "name": "Lift Gate", "flatOrMinFee": 50.00, "perLbRate": 0.0 },
+        { "name": "Residential", "flatOrMinFee": 40.00, "perLbRate": 0.0 },
+        { "name": "Inside Delivery", "flatOrMinFee": 15.00, "perLbRate": 0.03 },
+        { "name": "Hazmat (Non-Placard)", "flatOrMinFee": 35.00, "perLbRate": 0.0 },
+        { "name": "Hazmat (Placard)", "flatOrMinFee": 50.00, "perLbRate": 0.0 }
+    ],
+    "waitTime": {
+        "freeGraceMinutes": 15,
+        "hourlyRate": 40.00
+    }
+}
