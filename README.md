@@ -28,7 +28,7 @@ A cross-platform C++17 / Qt 6 desktop application for calculating LTL and air-ca
 Requires **CMake 3.16+**, a **C++17 compiler** (MinGW GCC / MSVC / Clang), and **Qt 6 (`Widgets`, `Test`)**.
 
 ```bash
-cmake -B build -DCMAKE_BUILT_TYPE=Release
+cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
 
