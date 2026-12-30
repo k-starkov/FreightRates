@@ -62,7 +62,71 @@ bool TariffLoader::loadFromFile(const QString &filePath, CustomerTariff &outTari
         tariff.waitTimeRule.hourlyRate = waitTimeObject["hourlyRate"].toDouble(40.0);
     }
 
+    tariff.sourceFilePath = filePath;
     outTariff = tariff;
+    return true;
+}
+
+bool TariffLoader::saveToFile(const QString &filePath, const CustomerTariff &tariff) {
+    QJsonObject root;
+    root["customerName"] = tariff.customerName;
+    root["defaultFuelRate"] = tariff.defaultFuelRate;
+
+    // 1. Pack weightBreaks array
+    QJsonArray breaksArray;
+    for (int wb : tariff.weightBreaks) {
+        breaksArray.append(wb);
+    }
+    root["weightBreaks"] = breaksArray;
+
+    // 2. Pack zones array of objects
+    QJsonArray zonesArray;
+    for (const ZoneRate &zone : tariff.zones) {
+        QJsonObject zoneObject;
+        zoneObject["zoneName"] = zone.zoneName;
+        zoneObject["minCharge"] = zone.minCharge;
+        zoneObject["capCharge"] = zone.capCharge;
+
+        QJsonArray ratesArray;
+        for (double rate : zone.cwtRates) {
+            ratesArray.append(rate);
+        }
+        zoneObject["cwtRates"] = ratesArray;
+        zonesArray.append(zoneObject);
+    }
+    root["zones"] = zonesArray;
+
+    // 3. Pack accessorials array of objects
+    QJsonArray accessorialArray;
+    for (const AccessorialRule &rule : tariff.availableAccessorials) {
+        QJsonObject accessorialObject;
+        accessorialObject["name"] = rule.name;
+        accessorialObject["flatOrMinFee"] = rule.flatOrMinFee;
+        accessorialObject["perLbRate"] = rule.perLbRate;
+        accessorialArray.append(accessorialObject);
+    }
+    root["accessorials"] = accessorialArray;
+
+    // 4. Pack waitTime object
+    QJsonObject waitTimeObject;
+    waitTimeObject["freeGraceMinutes"] = tariff.waitTimeRule.freeGraceMinutes;
+    waitTimeObject["hourlyRate"] = tariff.waitTimeRule.hourlyRate;
+    root["waitTime"] = waitTimeObject;
+
+    // 5. Write formatted JSON to disk
+    QFile file(filePath);
+    // | bitwise OR Combines three distinct mode flags into a single setting for file.open(...)
+    // WriteOnly:   Opens the file so you can write data to it (creates file if it doesn't exist yet)
+    // Text:        Translates newline chars (\n) to OS native line endings (\r\n on Windows, etc...) so JSON opens cleanly in Notepad etc...
+    // Truncate:    Wipes any exisiting content inside the file to 0 bytes before writing.
+    //              Otherwise if the new file is shorter than old file, any leftover characters from old file
+    //              would remain at the bottom & corrupt the JSON.
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
+        return false;
+    }
+
+    QJsonDocument doc(root);
+    file.write(doc.toJson(QJsonDocument::Indented));
     return true;
 }
 

@@ -32,6 +32,7 @@ struct CustomerTariff {
     QVector<ZoneRate> zones;
     QVector<AccessorialRule> availableAccessorials;
     WaitTimeRule waitTimeRule;
+    QString sourceFilePath;
 };
 
 // Holds every line item returned by calculator

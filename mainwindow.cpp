@@ -6,6 +6,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QTimer>
+#include <QMessageBox>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent),
@@ -15,6 +16,8 @@ MainWindow::MainWindow(QWidget *parent)
 
     // Load tariffs & set window properties:
     setWindowTitle("Freight Rates & Surcharge Calculator");
+    resize(600, 560);           // sets a comfortable default startup size (w & h, in pixels)
+    setMinimumSize(600, 560);   // sets the minimum allowable size
 
     QString tariffFolder = QCoreApplication::applicationDirPath() + "/tariffs";
     tariffs = TariffLoader::loadAllFromDirectory(tariffFolder);
@@ -25,16 +28,30 @@ MainWindow::MainWindow(QWidget *parent)
         tariffs.append(FreightEngine::sampleMileageTariff());
     }
 
+    /* THIS IS FOR A SINGLE TAB FORM ***
     // Create the central container & 'QFormLayout'
     QWidget *central = new QWidget(this);
     setCentralWidget(central);
     QFormLayout *layout = new QFormLayout(central);
+    */
+   
+    // Create two tab pages
+    QWidget *calcTab = new QWidget(this);
+    QFormLayout *layout = new QFormLayout(calcTab);
+
+    QWidget *editorTab = new QWidget(this);
+    QVBoxLayout *editorLayout = new QVBoxLayout(editorTab);
 
     // Load Customer Tariffs into the ComboBox list
     customerCombo = new QComboBox(this);
     for (const auto &tariff : tariffs) {
         customerCombo->addItem(tariff.customerName);
     }
+    reloadTariffsBtn = new QPushButton("Reload", this);
+
+    QHBoxLayout *customerRow = new QHBoxLayout();
+    customerRow->addWidget(customerCombo, 1);   // '1' lets dropdown stretch wider than button
+    customerRow->addWidget(reloadTariffsBtn);
 
     // Create and configure inputs (areaCombo, weightSpin, fuelSpin, etc...)
     areaCombo = new QComboBox(this);
@@ -65,13 +82,14 @@ MainWindow::MainWindow(QWidget *parent)
     waitTimeLabel = new QLabel("$0.00", this);
 
     // add input rows to QFormLayout
-    layout->addRow("Customer:", customerCombo);
+    //layout->addRow("Customer:", customerCombo);
+    //layout->addRow("Area:", areaCombo);
+    layout->addRow("Customer:", customerRow);
     layout->addRow("Area:", areaCombo);
     layout->addRow("Shipment Weight:", weightSpin);
     layout->addRow("Fuel Surcharge:", fuelSpin);
     layout->addRow("Wait Time on Site:", waitMinutesSpin);
     layout->addRow(accessorialGroup);
-
     
     // add output rows to QFormLayout
     layout->addRow("Billed Weight:", billedWeightLabel);
@@ -81,9 +99,40 @@ MainWindow::MainWindow(QWidget *parent)
     layout->addRow("Wait Time:",waitTimeLabel);
     layout->addRow("Total Charges:", totalLabel);
 
-    // copy quote push button
+    // copy quote & reset calculator push buttons
     copyQuoteBtn = new QPushButton("Copy Quote Summary", this);
-    layout->addRow(copyQuoteBtn);
+    resetCalculatorBtn = new QPushButton("Reset Calculator", this);
+    
+    QHBoxLayout *actionRow = new QHBoxLayout();
+    actionRow->addWidget(copyQuoteBtn, 1);
+    actionRow->addWidget(resetCalculatorBtn);
+    layout->addRow(actionRow);
+
+    // Build Tab 2 (Manage Rates)
+    QFormLayout *editorForm = new QFormLayout();
+    editingCustomerLabel = new QLabel("-", this);
+    editDefaultFuelSpin = new QDoubleSpinBox(this);
+    editDefaultFuelSpin->setRange(0.0, 100.0);
+    editDefaultFuelSpin->setDecimals(1);
+    editDefaultFuelSpin->setSuffix(" %");
+
+    editorForm->addRow("Editing Customer:", editingCustomerLabel);
+    editorForm->addRow("Default Fuel Rate:", editDefaultFuelSpin);
+
+    rateTable = new QTableWidget(this);
+    rateTable->horizontalHeader()->setMinimumSectionSize(65);
+    rateTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    saveRatesBtn = new QPushButton("Save Changes to JSON", this);
+
+    editorLayout->addLayout(editorForm);
+    editorLayout->addWidget(rateTable);
+    editorLayout->addWidget(saveRatesBtn);
+
+    // Attach both tabs to tabWidget and make tabWidget the central widget
+    tabWidget = new QTabWidget(this);
+    tabWidget->addTab(calcTab, "Quote Calculator");
+    tabWidget->addTab(editorTab, "Manage Rates");
+    setCentralWidget(tabWidget);
 
     // Connect the signals & trigger the first calculation:
     connect(customerCombo, &QComboBox::currentIndexChanged, this, &MainWindow::onCustomerChanged);
@@ -91,7 +140,10 @@ MainWindow::MainWindow(QWidget *parent)
     connect(weightSpin, &QSpinBox::valueChanged, this, &MainWindow::updateQuote);
     connect(fuelSpin, &QDoubleSpinBox::valueChanged, this, &MainWindow::updateQuote);
     connect(waitMinutesSpin, &QSpinBox::valueChanged, this, &MainWindow::updateQuote);
-    connect( copyQuoteBtn, &QPushButton::clicked, this, &MainWindow::copyQuoteToClipboard);
+    connect(reloadTariffsBtn, &QPushButton::clicked, this, &MainWindow::reloadTariffsFromDisk);
+    connect(saveRatesBtn, &QPushButton::clicked, this, &MainWindow::saveEditedRates);
+    connect(copyQuoteBtn, &QPushButton::clicked, this, &MainWindow::copyQuoteToClipboard);
+    connect(resetCalculatorBtn, &QPushButton::clicked, this, &MainWindow::resetCalculator);
 
     // Populates Area dropdown, sets default Fuel %, and runs initial updateQuote()
     onCustomerChanged(0);
@@ -209,6 +261,47 @@ void MainWindow::onCustomerChanged(int index) {
         connect(checkBox, &QCheckBox::toggled, this, &MainWindow::updateQuote);
     }
 
+    // Populate Tab 2 (Manage Rates) for the selected customer
+    editingCustomerLabel->setText(selected.customerName);
+    editDefaultFuelSpin->setValue(selected.defaultFuelRate * 100.0);
+
+    int numBreaks = selected.weightBreaks.size();
+    rateTable->clear();
+    rateTable->setRowCount(selected.zones.size());
+    rateTable->setColumnCount(3 + numBreaks);   // Zone + Min + [weightBreaks...] + CAP
+
+    QStringList headers = {"Zone", "Min ($)"};
+    for (int wb : selected.weightBreaks) {
+        headers << QString("%1#").arg(wb);          // '<<' appends "'wb'#" on to the previous, so 100# 1000# etc...
+    }                                               // NOTE: it's common shorthand in Qt documentation for:     'headers.append(QString("%1#").arg(wb))'
+    headers << "Cap ($)";                           // appends "Cap ($)" at the end of 'headers' QStringList
+    rateTable->setHorizontalHeaderLabels(headers);
+
+    for (int r = 0; r < selected.zones.size(); ++r) {
+        const ZoneRate &zone = selected.zones[r];
+
+        // Column 0: Zone Name (read-only)
+        // Make the Zone label cell read-only using a bitwise bitmask:
+        // - zoneItem->flags() gets the cell's current on/off permission bits (Selectable, Editable, Enabled).
+        // - '~Qt::ItemIsEditable' (bitwise NOT) flips all bits so only ItemIsEditable becomes 0.
+        // - '&' (bitwise AND) clears just the Editable bit while keeping Selectable and Enabled intact.
+        // (Qt 6 shorthand equivalent: zoneItem->flags().setFlag(Qt::ItemIsEditable, false))
+        QTableWidgetItem *zoneItem = new QTableWidgetItem(zone.zoneName);
+        zoneItem->setFlags(zoneItem->flags() & ~Qt::ItemIsEditable);
+        rateTable->setItem(r, 0, zoneItem);
+
+        // Column 1: Min Charge
+        rateTable->setItem(r, 1, new QTableWidgetItem(QString::number(zone.minCharge, 'f', 2)));
+
+        // Columns 2 .. (1 + numBreaks): CWT Rates
+        for (int b = 0; b < numBreaks && b < zone.cwtRates.size(); ++b) {
+            rateTable->setItem(r, 2 + b, new QTableWidgetItem(QString::number(zone.cwtRates[b], 'f', 2)));
+        }
+
+        // Last Column: Cap Charge
+        rateTable->setItem(r, 2 + numBreaks, new QTableWidgetItem(QString::number(zone.capCharge, 'f', 2)));
+    }
+
     updateQuote();
 }
 
@@ -257,4 +350,103 @@ void MainWindow::copyQuoteToClipboard() {
     QTimer::singleShot(1500, this, [this]() {
         copyQuoteBtn->setText("Copy Quote Summary");
     });
+}
+
+void MainWindow::reloadTariffsFromDisk() {
+    QString tariffFolder = QCoreApplication::applicationDirPath() + "/tariffs";
+    QVector<CustomerTariff> fresh = TariffLoader::loadAllFromDirectory(tariffFolder);
+
+    if (fresh.isEmpty()) {
+        QMessageBox::warning(this, "Reload Tariffs", "No valid .json files found in tariffs/ folder.");
+    }
+
+    int prevIndex = customerCombo->currentIndex();
+    tariffs = fresh;
+
+    {
+        QSignalBlocker blockCustomer(customerCombo);
+        customerCombo->clear();
+        for (const auto &t : tariffs) {
+            customerCombo->addItem(t.customerName);
+        }
+    }
+
+    int restoreIndex = (prevIndex >= 0 && prevIndex < tariffs.size()) ? prevIndex : 0;
+    customerCombo->setCurrentIndex(restoreIndex);
+    onCustomerChanged(restoreIndex);
+}
+
+void MainWindow::saveEditedRates() {
+    int index = customerCombo->currentIndex();
+    if (index < 0 || index >= tariffs.size()) {
+        return;
+    }
+
+    CustomerTariff &activeTariff = tariffs[index];
+    activeTariff.defaultFuelRate = editDefaultFuelSpin->value() / 100.0;
+
+    int numBreaks = activeTariff.weightBreaks.size();
+    for (int r = 0; r < activeTariff.zones.size() && r < rateTable->rowCount(); ++r) {
+        ZoneRate &zone = activeTariff.zones[r];
+        if (auto *minItem = rateTable->item(r, 1)) {
+            zone.minCharge = minItem->text().toDouble();
+        }
+        for (int b = 0; b < numBreaks && b < zone.cwtRates.size(); ++b) {
+            if (auto *rateItem = rateTable->item(r, 2 + b)) {
+                zone.cwtRates[b] = rateItem->text().toDouble();
+            }
+        }
+        if (auto *capItem = rateTable->item(r, 2 + numBreaks)) {
+            zone.capCharge = capItem->text().toDouble();
+        }
+    }
+
+    if (activeTariff.sourceFilePath.isEmpty()) {
+        QMessageBox::information(this, "Fallback Tariff", "Updated in memory (no JSON file path linked)");
+    } else if (TariffLoader::saveToFile(activeTariff.sourceFilePath, activeTariff)) {
+        QMessageBox::information(this, "Saved", "Saved updated rates to:\n" + activeTariff.sourceFilePath);
+    } else {
+        QMessageBox::warning(this, "Save Failed", "Could not write to:\n" + activeTariff.sourceFilePath);
+    }
+
+    // Refresh Tab 1 calculator immediately with new rates
+    onCustomerChanged(index);
+}
+
+void MainWindow::resetCalculator() {
+    int tariffIndex = customerCombo->currentIndex();
+    if (tariffIndex < 0 || tariffIndex >= tariffs.size()) {
+        return;
+    }
+
+    const CustomerTariff &active = tariffs[tariffIndex];
+
+    {
+        QSignalBlocker blockArea(areaCombo);
+        if (areaCombo->count() > 0) {
+            areaCombo->setCurrentIndex(0);
+        }
+    }
+
+    {
+        QSignalBlocker blockWeight(weightSpin);
+        weightSpin->setValue(1000);
+    }
+
+    {
+        QSignalBlocker blockFuel(fuelSpin);
+        fuelSpin->setValue(active.defaultFuelRate * 100.0);
+    }
+
+    {
+        QSignalBlocker blockWait(waitMinutesSpin);
+        waitMinutesSpin->setValue(0);
+    }
+
+    for (QCheckBox *checkBox : accessorialChecks) {
+        QSignalBlocker blockCheck(checkBox);
+        checkBox->setChecked(false);
+    }
+
+    updateQuote();
 }

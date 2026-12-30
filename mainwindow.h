@@ -10,6 +10,10 @@
 #include <QGroupBox>
 #include <QVBoxLayout>
 #include <QPushButton>
+#include <QTabWidget>
+#include <QTableWidget>
+#include <QHeaderView>
+#include <QHBoxLayout>
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -30,6 +34,9 @@ private slots:
     void updateQuote();
     void onCustomerChanged(int index);
     void copyQuoteToClipboard();
+    void reloadTariffsFromDisk();
+    void saveEditedRates();
+    void resetCalculator();
 
 private:
     Ui::MainWindow *ui;
@@ -49,7 +56,19 @@ private:
     QVector<QCheckBox*> accessorialChecks;
     QSpinBox *waitMinutesSpin;
 
+    // Additional Buttons
     QPushButton *copyQuoteBtn;
+    QPushButton *resetCalculatorBtn;
+
+    // New Tab Feature
+    QTabWidget *tabWidget;
+    QPushButton *reloadTariffsBtn;
+
+    // Rate Editor Tab widgets
+    QLabel *editingCustomerLabel;
+    QDoubleSpinBox *editDefaultFuelSpin;
+    QTableWidget *rateTable;
+    QPushButton *saveRatesBtn;
 
     // Outputs
     QLabel *billedWeightLabel;

@@ -145,6 +145,23 @@ private slots:
         QCOMPARE(list[0].customerName, QString("Alpha Freight"));
     }
 
+    void testSaveAndReloadTariffJson() {
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+
+        CustomerTariff original = FreightEngine::sampleStandardTariff();
+        original.defaultFuelRate = 0.31; // Modify a value to verify it persists
+
+        QString savePath = tempDir.filePath("saved_tariff.json");
+        QVERIFY(TariffLoader::saveToFile(savePath, original));
+
+        CustomerTariff reloaded;
+        QVERIFY(TariffLoader::loadFromFile(savePath, reloaded));
+        QCOMPARE(reloaded.customerName, original.customerName);
+        QCOMPARE(reloaded.defaultFuelRate, 0.31);
+        QCOMPARE(reloaded.zones.size(), original.zones.size());
+    }
+
 };
 
 // Generates a standalone main() that runs all private slots above
